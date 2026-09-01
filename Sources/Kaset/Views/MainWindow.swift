@@ -555,39 +555,65 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             && self.hasPersonalAccount
     }
 
+    /// Height every detail view reserves at the bottom of the window for the player bar, which
+    /// draws below this overlay.
+    private static let playerBarReservedHeight: CGFloat = 76
+
     /// Right sidebar overlay showing either lyrics or queue as glass panels (mutually exclusive).
     @ViewBuilder
     private func rightSidebarOverlay(client: any YTMusicClientProtocol) -> some View {
         let showRightSidebar = self.playerService.showLyrics || self.playerService.showQueue
 
         if showRightSidebar {
-            VStack {
-                Spacer()
+            ZStack(alignment: .trailing) {
+                if self.playerService.showQueue {
+                    self.queueDismissBackdrop
+                }
 
-                Group {
-                    if self.playerService.showLyrics {
-                        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                            LyricsView(client: client)
-                        } else {
-                            SimpleLyricsView(client: client)
-                        }
-                    } else if self.playerService.showQueue {
-                        if self.playerService.queueDisplayMode == .sidepanel {
-                            QueueSidePanelView()
-                        } else {
-                            QueueView()
+                VStack {
+                    Spacer()
+
+                    Group {
+                        if self.playerService.showLyrics {
+                            if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
+                                LyricsView(client: client)
+                            } else {
+                                SimpleLyricsView(client: client)
+                            }
+                        } else if self.playerService.showQueue {
+                            if self.playerService.queueDisplayMode == .sidepanel {
+                                QueueSidePanelView()
+                            } else {
+                                QueueView()
+                            }
                         }
                     }
-                }
-                .frame(maxHeight: .infinity)
-                .padding(.top, 12)
-                .padding(.bottom, 76) // Space for PlayerBar
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .frame(maxHeight: .infinity)
+                    .padding(.top, 12)
+                    .padding(.bottom, Self.playerBarReservedHeight)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
 
-                Spacer()
+                    Spacer()
+                }
+                .padding(.trailing, 16)
             }
-            .padding(.trailing, 16)
         }
+    }
+
+    /// Closes the queue when the user clicks anywhere outside it, so dismissing does not require
+    /// finding the queue button again.
+    ///
+    /// Deliberately stops above the player bar. Covering it would make dismissing cost the user a
+    /// click on Play or Next, and the queue button there already toggles the panel shut — so the
+    /// bar keeps working normally while the panel is open.
+    private var queueDismissBackdrop: some View {
+        Color.clear
+            .contentShape(.rect)
+            .onTapGesture {
+                self.playerService.showQueue = false
+            }
+            .padding(.bottom, Self.playerBarReservedHeight)
+            .accessibilityHidden(true)
     }
 
     private func detailView(

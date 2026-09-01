@@ -37,6 +37,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
     @State private var resolvedAlbum: Playlist?
     @State private var isResolvingArtist = false
     @State private var isResolvingAlbum = false
+    @State private var isHoveringTitle = false
 
     /// Cached formatted progress string to avoid repeated formatting.
     @State private var formattedProgress: String = "0:00"
@@ -225,15 +226,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
 
     private var songDetailsView: some View {
         VStack(alignment: .leading, spacing: 4) {
-            PlayerBarMarqueeText(
-                text: self.playerService.currentTrack?.title ?? String(localized: "Not Playing"),
-                font: .system(size: 13),
-                color: .primary,
-                height: 13,
-                reduceMotion: self.reduceMotion
-            )
-            .id(self.currentTitleIdentity)
-            .accessibilityIdentifier(AccessibilityID.PlayerBar.trackTitle)
+            self.trackTitleView
 
             PlayerBarMetadataButton(
                 text: self.artistName,
@@ -244,6 +237,42 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
             )
         }
         .frame(height: 29, alignment: .leading)
+    }
+
+    /// The track title, which opens its album when there is one to open.
+    ///
+    /// Mirrors the artwork, which already navigates there; the title is the larger target and the
+    /// one people reach for. Falls back to plain text when no album can be resolved, so the label
+    /// never advertises an action it cannot perform.
+    @ViewBuilder
+    private var trackTitleView: some View {
+        let title = PlayerBarMarqueeText(
+            text: self.playerService.currentTrack?.title ?? String(localized: "Not Playing"),
+            font: .system(size: 13),
+            color: .primary,
+            height: 13,
+            reduceMotion: self.reduceMotion
+        )
+        .id(self.currentTitleIdentity)
+        .accessibilityIdentifier(AccessibilityID.PlayerBar.trackTitle)
+
+        if self.canOpenCurrentAlbum {
+            title
+                .opacity(self.isHoveringTitle ? 0.7 : 1)
+                .animation(.easeInOut(duration: 0.15), value: self.isHoveringTitle)
+                .contentShape(.rect)
+                .onHover { hovering in
+                    self.isHoveringTitle = hovering
+                }
+                .onTapGesture(perform: self.openCurrentAlbum)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text(String(localized: "Go to Album")))
+                .accessibilityAction {
+                    self.openCurrentAlbum()
+                }
+        } else {
+            title
+        }
     }
 
     private var currentTitleIdentity: String {
